@@ -1,0 +1,20 @@
+# Build artifacts
+build/
+
+# Move coverage and trace files
+.coverage_map.mvcov
+.trace
+
+# Move lock file (regenerated from Move.toml)
+Move.lock
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,10 @@
+[package]
+name = "agent007"
+edition = "2024"
+
+[dependencies]
+openzeppelin_math = { git = "https://github.com/OpenZeppelin/contracts-sui.git", subdir = "math/core", rev = "v1.0.0" }
+openzeppelin_access = { git = "https://github.com/OpenZeppelin/contracts-sui.git", subdir = "contracts/access", rev = "v1.0.0" }
+
+[addresses]
+agent007 = "0x0"
