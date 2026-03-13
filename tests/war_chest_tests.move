@@ -314,22 +314,24 @@ module agent007::war_chest_tests {
     fun test_spend_wrong_treasury() {
         let mut scenario = ts::begin(ALICE);
         let clock = clock::create_for_testing(scenario.ctx());
+
+        // Create first treasury and issue agent on it
         let cap1 = war_chest::create<SUI>(0, 0, 0, &clock, scenario.ctx());
-        let cap2 = war_chest::create<SUI>(0, 0, 0, &clock, scenario.ctx());
 
         scenario.next_tx(ALICE);
-        let mut t1 = scenario.take_shared<war_chest::Treasury<SUI>>();
-        war_chest::fund(&mut t1, coin::mint_for_testing<SUI>(1000, scenario.ctx()));
-
-        // Issue agent on treasury2, try to spend on treasury1
+        let t1 = scenario.take_shared<war_chest::Treasury<SUI>>();
         let mut agent = war_chest::issue_agent(&t1, &cap1, b"bot", 0, scenario.ctx());
         ts::return_shared(t1);
+
+        // Create second treasury (agent doesn't belong to it)
+        scenario.next_tx(ALICE);
+        let cap2 = war_chest::create<SUI>(0, 0, 0, &clock, scenario.ctx());
 
         scenario.next_tx(ALICE);
         let mut t2 = scenario.take_shared<war_chest::Treasury<SUI>>();
         war_chest::fund(&mut t2, coin::mint_for_testing<SUI>(1000, scenario.ctx()));
 
-        // Agent's treasury_id points to t1, not t2
+        // Agent's treasury_id points to t1, not t2 → EUnauthorized in spend
         let c = war_chest::spend(&mut t2, &mut agent, 10, &clock, scenario.ctx());
         coin::burn_for_testing(c);
 

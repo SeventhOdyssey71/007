@@ -677,4 +677,45 @@ module agent007::exchange_tests {
         clock::destroy_for_testing(clock);
         scenario.end();
     }
+
+    #[test]
+    #[expected_failure(abort_code = exchange::EZeroLiquidity)]
+    fun test_add_liquidity_zero_lp() {
+        let mut scenario = ts::begin(ALICE);
+        let clock = clock::create_for_testing(scenario.ctx());
+
+        let (admin, lp) = exchange::create_pool<SUI, USDC>(
+            coin::mint_for_testing<SUI>(1000, scenario.ctx()),
+            coin::mint_for_testing<USDC>(1000, scenario.ctx()),
+            0,
+            &clock,
+            scenario.ctx(),
+        );
+
+        scenario.next_tx(ALICE);
+        let mut pool = scenario.take_shared<exchange::Pool<SUI, USDC>>();
+
+        // Swap heavily to skew reserves: ra >> lp_supply
+        let c = exchange::swap_a_for_b(&mut pool, coin::mint_for_testing<SUI>(9_999_000, scenario.ctx()), 0, &clock, scenario.ctx());
+        coin::burn_for_testing(c);
+
+        // Tiny add_liquidity: lp rounds to 0 → EZeroLiquidity
+        let (lp2, rem_a, rem_b) = exchange::add_liquidity(
+            &mut pool,
+            coin::mint_for_testing<SUI>(1, scenario.ctx()),
+            coin::mint_for_testing<USDC>(1, scenario.ctx()),
+            0,
+            &clock,
+            scenario.ctx(),
+        );
+        exchange::destroy_lp(lp2);
+        coin::burn_for_testing(rem_a);
+        coin::burn_for_testing(rem_b);
+
+        exchange::destroy_admin(admin);
+        exchange::destroy_lp(lp);
+        ts::return_shared(pool);
+        clock::destroy_for_testing(clock);
+        scenario.end();
+    }
 }

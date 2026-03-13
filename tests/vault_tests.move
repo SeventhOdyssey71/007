@@ -417,4 +417,25 @@ module agent007::vault_tests {
         vault::destroy_admin(admin2);
         scenario.end();
     }
+
+    #[test]
+    #[expected_failure(abort_code = vault::EZeroAmount)]
+    fun test_deposit_shares_round_to_zero() {
+        let mut scenario = ts::begin(ALICE);
+        let admin = vault::create<SUI>(0, 0, scenario.ctx());
+
+        scenario.next_tx(ALICE);
+        let mut v = scenario.take_shared<vault::Vault<SUI>>();
+
+        // Inflate vault assets without shares via yield injection
+        vault::inject_yield(&mut v, &admin, coin::mint_for_testing<SUI>(10_000_000, scenario.ctx()));
+
+        // Tiny deposit rounds to 0 shares → EZeroAmount
+        let r = vault::deposit(&mut v, coin::mint_for_testing<SUI>(1, scenario.ctx()), 0, scenario.ctx());
+        vault::destroy_receipt(r);
+
+        vault::destroy_admin(admin);
+        ts::return_shared(v);
+        scenario.end();
+    }
 }

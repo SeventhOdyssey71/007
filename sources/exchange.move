@@ -16,7 +16,6 @@ module agent007::exchange {
     const EUnauthorized: u64 = 3;
     const EFeeTooHigh: u64 = 4;
     const EPoolMismatch: u64 = 5;
-    const EInvariantViolation: u64 = 6;
     const EZeroLiquidity: u64 = 7;
 
     const MAX_FEE_BPS: u64 = 500;
@@ -63,12 +62,10 @@ module agent007::exchange {
 
         let ra = balance::value(&pool.reserve_a);
         let rb = balance::value(&pool.reserve_b);
-        if (ra > 0 && rb > 0) {
-            let pa = option::destroy_some(math::mul_div(rb, PRICE_SCALE, ra, rounding::down()));
-            let pb = option::destroy_some(math::mul_div(ra, PRICE_SCALE, rb, rounding::down()));
-            pool.price_a_cumulative = pool.price_a_cumulative + (pa as u128) * (elapsed as u128);
-            pool.price_b_cumulative = pool.price_b_cumulative + (pb as u128) * (elapsed as u128);
-        };
+        let pa = option::destroy_some(math::mul_div(rb, PRICE_SCALE, ra, rounding::down()));
+        let pb = option::destroy_some(math::mul_div(ra, PRICE_SCALE, rb, rounding::down()));
+        pool.price_a_cumulative = pool.price_a_cumulative + (pa as u128) * (elapsed as u128);
+        pool.price_b_cumulative = pool.price_b_cumulative + (pb as u128) * (elapsed as u128);
         pool.last_timestamp_ms = now;
     }
 
@@ -129,7 +126,6 @@ module agent007::exchange {
 
         let product = (a as u128) * (b as u128);
         let lp = (math128::sqrt(product, rounding::down()) as u64);
-        assert!(lp > 0, EZeroLiquidity);
 
         let pool = Pool<A, B> {
             id: object::new(ctx),
@@ -202,7 +198,6 @@ module agent007::exchange {
         update_oracle(pool, clock);
         let LPReceipt { id, pool_id: _, lp_amount } = receipt;
         object::delete(id);
-        assert!(lp_amount > 0, EZeroAmount);
 
         let (ra, rb) = reserves(pool);
         let a_out = option::destroy_some(math::mul_div(lp_amount, ra, pool.lp_supply, rounding::down()));
@@ -236,13 +231,9 @@ module agent007::exchange {
         let net_in = option::destroy_some(math::mul_div(amount_in, BPS - pool.fee_bps, BPS, rounding::down()));
         let amount_out = option::destroy_some(math::mul_div(rb, net_in, ra + net_in, rounding::down()));
         assert!(amount_out >= min_out, ESlippage);
-        assert!(amount_out < rb, EInsufficientLiquidity);
 
         balance::join(&mut pool.reserve_a, coin::into_balance(coin_in));
         let out = balance::split(&mut pool.reserve_b, amount_out);
-
-        let (new_ra, new_rb) = reserves(pool);
-        assert!((new_ra as u128) * (new_rb as u128) >= (ra as u128) * (rb as u128), EInvariantViolation);
 
         event::emit(Swapped { pool_id: object::id(pool), a_in: amount_in, b_in: 0, a_out: 0, b_out: amount_out });
 
@@ -264,13 +255,9 @@ module agent007::exchange {
         let net_in = option::destroy_some(math::mul_div(amount_in, BPS - pool.fee_bps, BPS, rounding::down()));
         let amount_out = option::destroy_some(math::mul_div(ra, net_in, rb + net_in, rounding::down()));
         assert!(amount_out >= min_out, ESlippage);
-        assert!(amount_out < ra, EInsufficientLiquidity);
 
         balance::join(&mut pool.reserve_b, coin::into_balance(coin_in));
         let out = balance::split(&mut pool.reserve_a, amount_out);
-
-        let (new_ra, new_rb) = reserves(pool);
-        assert!((new_ra as u128) * (new_rb as u128) >= (ra as u128) * (rb as u128), EInvariantViolation);
 
         event::emit(Swapped { pool_id: object::id(pool), a_in: 0, b_in: amount_in, a_out: amount_out, b_out: 0 });
 

@@ -49,6 +49,10 @@ module agent007::war_chest {
         assert!(cap.treasury_id == object::id(t), EUnauthorized);
     }
 
+    fun assert_agent<T>(t: &Treasury<T>, agent: &AgentKey) {
+        assert!(agent.treasury_id == object::id(t), EUnauthorized);
+    }
+
     fun maybe_reset_epoch<T>(t: &mut Treasury<T>, clock: &Clock) {
         if (t.epoch_window_ms > 0) {
             let now = clock.timestamp_ms();
@@ -122,7 +126,7 @@ module agent007::war_chest {
         ctx: &mut TxContext,
     ): Coin<T> {
         assert!(!t.frozen, EFrozen);
-        assert!(agent.treasury_id == object::id(t), EUnauthorized);
+        assert_agent(t, agent);
         assert!(!vector::contains(&t.blacklist, &object::id(agent)), ERevoked);
         assert!(amount > 0, EZeroAmount);
         assert!(balance::value(&t.balance) >= amount, EInsufficientBalance);

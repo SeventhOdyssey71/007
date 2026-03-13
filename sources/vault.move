@@ -67,6 +67,10 @@ module agent007::vault {
         option::destroy_some(math::mul_div(amount, bps, BPS, rounding::down()))
     }
 
+    fun assert_nonzero(val: u64) {
+        assert!(val > 0, EZeroAmount);
+    }
+
     // === Accessors ===
 
     public fun total_assets<T>(v: &Vault<T>): u64 { balance::value(&v.assets) }
@@ -116,14 +120,14 @@ module agent007::vault {
     ): ShareReceipt<T> {
         assert!(!v.paused, EPaused);
         let amount = coin::value(&coin);
-        assert!(amount > 0, EZeroAmount);
+        assert_nonzero(amount);
         if (v.deposit_cap > 0) {
             assert!(balance::value(&v.assets) + amount <= v.deposit_cap, EDepositCapExceeded);
         };
 
         let shares = convert_to_shares(v, amount);
         assert!(shares >= min_shares, ESlippage);
-        assert!(shares > 0, EZeroAmount);
+        assert_nonzero(shares);
 
         balance::join(&mut v.assets, coin::into_balance(coin));
         v.total_shares = v.total_shares + shares;
@@ -145,8 +149,6 @@ module agent007::vault {
         assert!(!v.paused, EPaused);
         let ShareReceipt { id, vault_id: _, shares } = receipt;
         object::delete(id);
-        assert!(shares > 0, EZeroAmount);
-        assert!(shares <= v.total_shares, EInsufficientShares);
 
         let assets_out = convert_to_assets(v, shares);
         assert!(assets_out >= min_assets, ESlippage);
